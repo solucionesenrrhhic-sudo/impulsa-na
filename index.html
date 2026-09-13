@@ -517,6 +517,69 @@
       </div>
     </div>
 
+    <!-- CAJA -->
+    <div class="page" id="page-caja">
+      <div class="section-title">Caja</div>
+
+      <!-- Sin turno abierto -->
+      <div id="caja-sin-turno" style="display:none;">
+        <div class="empty-state">
+          <div class="empty-icon">💰</div>
+          <div class="empty-title">No hay ningún turno abierto</div>
+          <div class="empty-desc">Abrí un turno para empezar a registrar ventas y movimientos de caja.</div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="abrirTurno()">🔓 Abrir turno</button>
+      </div>
+
+      <!-- Turno abierto -->
+      <div id="caja-con-turno" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div style="font-weight:800;font-size:15px;">Turno abierto</div>
+              <div style="font-size:12px;color:var(--text-muted);" id="caja-turno-info">-</div>
+            </div>
+            <span class="badge badge-success">Activo</span>
+          </div>
+          <div class="divider"></div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Monto inicial</div>
+          <div style="font-size:20px;font-weight:800;color:var(--wine-dark);" id="caja-monto-inicial">$0</div>
+        </div>
+
+        <div class="section-title" style="font-size:15px;">Ventas del turno por medio de pago</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-label">💵 Efectivo</div>
+            <div class="stat-value" id="caja-tot-efectivo">$0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">🏦 Transferencia</div>
+            <div class="stat-value" id="caja-tot-transferencia">$0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">💙 MercadoPago</div>
+            <div class="stat-value" id="caja-tot-mercadopago">$0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">💳 Otro</div>
+            <div class="stat-value" id="caja-tot-otro">$0</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div class="section-title" style="margin:0;font-size:15px;">Egresos del turno</div>
+          <button class="btn btn-outline btn-sm" onclick="abrirEgreso()">+ Registrar egreso</button>
+        </div>
+        <div id="caja-egresos-list"></div>
+
+        <button class="btn btn-danger btn-full mt-16" onclick="abrirCierreTurno()">🔒 Cerrar turno</button>
+      </div>
+
+      <div class="divider mt-16"></div>
+      <div class="section-title" style="font-size:15px;">Turnos anteriores</div>
+      <div id="caja-historial-list"></div>
+    </div>
+
     <!-- PERFIL -->
     <div class="page" id="page-perfil">
       <div class="section-title">Mi cuenta</div>
@@ -566,6 +629,9 @@
     </button>
     <button class="nav-item" id="nav-resumen" onclick="showPage('resumen')">
       <span class="nav-icon">📊</span>Resumen
+    </button>
+    <button class="nav-item" id="nav-caja" onclick="showPage('caja')">
+      <span class="nav-icon">💰</span>Caja
     </button>
   </nav>
 </div>
@@ -766,6 +832,69 @@
   </div>
 </div>
 
+<!-- ABRIR TURNO -->
+<div class="modal-overlay" id="overlay-abrir-turno">
+  <div class="modal">
+    <div class="modal-title">🔓 Abrir turno</div>
+    <div class="form-group">
+      <label>Monto inicial en efectivo</label>
+      <input type="number" id="turno-monto-inicial" placeholder="0" min="0" />
+    </div>
+    <button class="btn btn-primary btn-full" onclick="confirmarAbrirTurno()">Abrir turno</button>
+    <button class="btn btn-ghost btn-full mt-8" onclick="closeModal('overlay-abrir-turno')">Cancelar</button>
+  </div>
+</div>
+
+<!-- REGISTRAR EGRESO -->
+<div class="modal-overlay" id="overlay-egreso">
+  <div class="modal">
+    <div class="modal-title">📤 Registrar egreso</div>
+    <div class="form-group">
+      <label>Motivo</label>
+      <input type="text" id="egreso-motivo" placeholder="Ej: Pago proveedor, compra insumos..." />
+    </div>
+    <div class="form-group">
+      <label>Monto</label>
+      <input type="number" id="egreso-monto" placeholder="0" min="0" />
+    </div>
+    <div class="form-group">
+      <label>Forma de pago</label>
+      <select id="egreso-pago" style="width:100%;padding:12px;border:2px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);">
+        <option value="efectivo">💵 Efectivo</option>
+        <option value="transferencia">🏦 Transferencia</option>
+        <option value="mercadopago">💙 MercadoPago</option>
+        <option value="otro">💳 Otro</option>
+      </select>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="confirmarEgreso()">Guardar egreso</button>
+    <button class="btn btn-ghost btn-full mt-8" onclick="closeModal('overlay-egreso')">Cancelar</button>
+  </div>
+</div>
+
+<!-- CERRAR TURNO -->
+<div class="modal-overlay" id="overlay-cerrar-turno">
+  <div class="modal">
+    <div class="modal-title">🔒 Cerrar turno</div>
+    <div class="card" style="background:var(--cream);box-shadow:none;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Monto inicial</span><span id="cierre-inicial">$0</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>+ Ventas efectivo</span><span id="cierre-ventas-efectivo">$0</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>− Egresos efectivo</span><span id="cierre-egresos-efectivo">$0</span></div>
+      <div class="divider"></div>
+      <div style="display:flex;justify-content:space-between;font-weight:800;"><span>Efectivo esperado</span><span id="cierre-esperado">$0</span></div>
+    </div>
+    <div class="form-group">
+      <label>Efectivo contado (real, contado a mano)</label>
+      <input type="number" id="cierre-contado" placeholder="0" min="0" oninput="calcularDiferenciaCierre()" />
+    </div>
+    <div class="card" id="cierre-diferencia-box" style="text-align:center;">
+      <div style="font-size:12px;color:var(--text-muted);">Diferencia</div>
+      <div style="font-size:22px;font-weight:800;" id="cierre-diferencia">$0</div>
+    </div>
+    <button class="btn btn-primary btn-full mt-8" onclick="confirmarCierreTurno()">Confirmar cierre ✓</button>
+    <button class="btn btn-ghost btn-full mt-8" onclick="closeModal('overlay-cerrar-turno')">Cancelar</button>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div id="toast"></div>
 
@@ -944,7 +1073,10 @@ let STATE = {
   filtroPedidos: 'pendiente',
   ventaItems: [],
   tipoProd: 'producto',
-  charts: {}
+  charts: {},
+  turnoActual: null,
+  turnos: [],
+  movimientosCaja: []
 };
 
 // ============================
@@ -1090,7 +1222,7 @@ async function initApp() {
   }
 
   // Cargar datos
-  await Promise.all([loadProductos(), loadClientes(), loadVentas(), loadPedidos(), loadCatalogo()]);
+  await Promise.all([loadProductos(), loadClientes(), loadVentas(), loadPedidos(), loadCatalogo(), loadTurnoActual(), loadTurnos()]);
 
   // UI
   document.getElementById('auth-screen').classList.add('hidden');
@@ -1165,6 +1297,22 @@ async function loadCatalogo() {
   STATE.catalogoToken = q.data[0]?.token || null;
 }
 
+async function loadTurnoActual() {
+  const q = await (await sb.from('turnos_caja')).eq('tenant_id', STATE.tenant.id).eq('estado', 'abierto').order('fecha_apertura', { ascending: false }).limit(1).get();
+  STATE.turnoActual = (q.data && q.data[0]) || null;
+  if (STATE.turnoActual) await loadMovimientosCaja(STATE.turnoActual.id);
+}
+
+async function loadTurnos() {
+  const q = await (await sb.from('turnos_caja')).eq('tenant_id', STATE.tenant.id).eq('estado', 'cerrado').order('fecha_apertura', { ascending: false }).limit(20).get();
+  STATE.turnos = q.data || [];
+}
+
+async function loadMovimientosCaja(turnoId) {
+  const q = await (await sb.from('movimientos_caja')).eq('turno_id', turnoId).order('created_at', { ascending: false }).get();
+  STATE.movimientosCaja = q.data || [];
+}
+
 // ============================
 // NAVIGATION
 // ============================
@@ -1185,6 +1333,7 @@ function showPage(page) {
   if (page === 'clientes') renderClientes();
   if (page === 'resumen') renderResumen();
   if (page === 'pedidos') renderPedidos();
+  if (page === 'caja') renderCaja();
 }
 
 // ============================
@@ -1426,6 +1575,7 @@ async function confirmarVenta() {
     tenant_id: STATE.tenant.id,
     usuario_id: STATE.usuario.id,
     cliente_id: clienteId || null,
+    turno_id: STATE.turnoActual?.id || null,
     total, forma_pago: pago, nota
   });
 
@@ -2204,6 +2354,171 @@ async function toggleSuscripcion(id, activo) {
   await (await sb.from('tenants')).update({ suscripcion_activa: !activo }, id);
   loadTenantsAdmin();
   showToast(activo ? 'Cuenta desactivada' : 'Cuenta activada');
+}
+
+// ============================
+// CAJA / TURNOS
+// ============================
+function calcularTotalesTurno(turnoId) {
+  const ventasTurno = STATE.ventas.filter(v => v.turno_id === turnoId && v.estado === 'confirmada');
+  const totales = { efectivo: 0, transferencia: 0, mercadopago: 0, otro: 0 };
+  ventasTurno.forEach(v => { totales[v.forma_pago] = (totales[v.forma_pago] || 0) + +v.total; });
+  const egresosEfectivo = STATE.movimientosCaja
+    .filter(m => m.forma_pago === 'efectivo')
+    .reduce((s, m) => s + +m.monto, 0);
+  return { totales, egresosEfectivo, ventasTurno };
+}
+
+function renderCaja() {
+  document.getElementById('caja-sin-turno').style.display = STATE.turnoActual ? 'none' : 'block';
+  document.getElementById('caja-con-turno').style.display = STATE.turnoActual ? 'block' : 'none';
+
+  if (STATE.turnoActual) {
+    const t = STATE.turnoActual;
+    const nombreUsuario = STATE.usuario?.id === t.usuario_apertura_id ? STATE.usuario.nombre : 'Otro usuario';
+    document.getElementById('caja-turno-info').textContent = `Abierto por ${nombreUsuario} · ${new Date(t.fecha_apertura).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    document.getElementById('caja-monto-inicial').textContent = formatMoney(t.monto_inicial);
+
+    const { totales } = calcularTotalesTurno(t.id);
+    document.getElementById('caja-tot-efectivo').textContent = formatMoney(totales.efectivo);
+    document.getElementById('caja-tot-transferencia').textContent = formatMoney(totales.transferencia);
+    document.getElementById('caja-tot-mercadopago').textContent = formatMoney(totales.mercadopago);
+    document.getElementById('caja-tot-otro').textContent = formatMoney(totales.otro);
+
+    const egList = document.getElementById('caja-egresos-list');
+    if (!STATE.movimientosCaja.length) {
+      egList.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">Sin egresos registrados</div>';
+    } else {
+      egList.innerHTML = STATE.movimientosCaja.map(m => `
+        <div class="list-item">
+          <div class="list-avatar">📤</div>
+          <div class="list-info">
+            <div class="list-title">${m.motivo}</div>
+            <div class="list-sub">${new Date(m.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} · ${m.forma_pago}</div>
+          </div>
+          <div class="list-right"><div class="list-amount" style="color:var(--danger);">-${formatMoney(m.monto)}</div></div>
+        </div>`).join('');
+    }
+  }
+
+  const hist = document.getElementById('caja-historial-list');
+  if (!STATE.turnos.length) {
+    hist.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">Todavía no hay turnos cerrados</div>';
+  } else {
+    hist.innerHTML = STATE.turnos.map(t => `
+      <div class="list-item">
+        <div class="list-avatar">${+t.diferencia === 0 ? '✅' : '⚠️'}</div>
+        <div class="list-info">
+          <div class="list-title">${new Date(t.fecha_apertura).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</div>
+          <div class="list-sub">${new Date(t.fecha_apertura).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} - ${t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+        </div>
+        <div class="list-right">
+          <div class="list-amount" style="color:${+t.diferencia === 0 ? 'var(--success)' : 'var(--danger)'};">${+t.diferencia >= 0 ? '+' : ''}${formatMoney(t.diferencia)}</div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+function abrirTurno() {
+  document.getElementById('turno-monto-inicial').value = '';
+  openModal('overlay-abrir-turno');
+}
+
+async function confirmarAbrirTurno() {
+  const monto = +document.getElementById('turno-monto-inicial').value || 0;
+  showLoading(true);
+  const q = await (await sb.from('turnos_caja')).insert({
+    tenant_id: STATE.tenant.id,
+    usuario_apertura_id: STATE.usuario.id,
+    monto_inicial: monto,
+    fecha_apertura: new Date().toISOString(),
+    estado: 'abierto'
+  });
+  if (q.error) { showLoading(false); showToast('Error al abrir turno: ' + q.error.message, 'error'); return; }
+  STATE.turnoActual = q.data[0];
+  STATE.movimientosCaja = [];
+  closeModal('overlay-abrir-turno');
+  renderCaja();
+  showLoading(false);
+  showToast('✓ Turno abierto', 'success');
+}
+
+function abrirEgreso() {
+  document.getElementById('egreso-motivo').value = '';
+  document.getElementById('egreso-monto').value = '';
+  openModal('overlay-egreso');
+}
+
+async function confirmarEgreso() {
+  const motivo = document.getElementById('egreso-motivo').value.trim();
+  const monto = +document.getElementById('egreso-monto').value || 0;
+  const pago = document.getElementById('egreso-pago').value;
+  if (!motivo || monto <= 0) { showToast('Completá motivo y monto', 'error'); return; }
+
+  showLoading(true);
+  const q = await (await sb.from('movimientos_caja')).insert({
+    tenant_id: STATE.tenant.id,
+    turno_id: STATE.turnoActual.id,
+    usuario_id: STATE.usuario.id,
+    tipo: 'egreso',
+    motivo, monto, forma_pago: pago
+  });
+  if (q.error) { showLoading(false); showToast('Error al guardar egreso: ' + q.error.message, 'error'); return; }
+  await loadMovimientosCaja(STATE.turnoActual.id);
+  closeModal('overlay-egreso');
+  renderCaja();
+  showLoading(false);
+  showToast('✓ Egreso registrado', 'success');
+}
+
+function abrirCierreTurno() {
+  const t = STATE.turnoActual;
+  const { totales, egresosEfectivo } = calcularTotalesTurno(t.id);
+  const esperado = (+t.monto_inicial) + totales.efectivo - egresosEfectivo;
+
+  document.getElementById('cierre-inicial').textContent = formatMoney(t.monto_inicial);
+  document.getElementById('cierre-ventas-efectivo').textContent = formatMoney(totales.efectivo);
+  document.getElementById('cierre-egresos-efectivo').textContent = formatMoney(egresosEfectivo);
+  document.getElementById('cierre-esperado').textContent = formatMoney(esperado);
+  document.getElementById('cierre-contado').value = '';
+  document.getElementById('cierre-diferencia').textContent = formatMoney(0);
+  STATE._cierreEsperado = esperado;
+
+  openModal('overlay-cerrar-turno');
+}
+
+function calcularDiferenciaCierre() {
+  const contado = +document.getElementById('cierre-contado').value || 0;
+  const diff = contado - (STATE._cierreEsperado || 0);
+  const el = document.getElementById('cierre-diferencia');
+  el.textContent = (diff >= 0 ? '+' : '') + formatMoney(diff);
+  el.style.color = diff === 0 ? 'var(--success)' : 'var(--danger)';
+}
+
+async function confirmarCierreTurno() {
+  const t = STATE.turnoActual;
+  const contado = +document.getElementById('cierre-contado').value || 0;
+  const esperado = STATE._cierreEsperado || 0;
+  const diferencia = contado - esperado;
+
+  showLoading(true);
+  const q = await (await sb.from('turnos_caja')).update({
+    usuario_cierre_id: STATE.usuario.id,
+    fecha_cierre: new Date().toISOString(),
+    efectivo_esperado: esperado,
+    efectivo_contado: contado,
+    diferencia,
+    estado: 'cerrado'
+  }, t.id);
+  if (q.error) { showLoading(false); showToast('Error al cerrar turno: ' + q.error.message, 'error'); return; }
+
+  STATE.turnoActual = null;
+  STATE.movimientosCaja = [];
+  await loadTurnos();
+  closeModal('overlay-cerrar-turno');
+  renderCaja();
+  showLoading(false);
+  showToast(diferencia === 0 ? '✓ Turno cerrado, sin diferencias' : `Turno cerrado. Diferencia: ${formatMoney(diferencia)}`, diferencia === 0 ? 'success' : 'error');
 }
 
 // ============================

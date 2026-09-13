@@ -515,6 +515,10 @@
         <div class="card-header"><div class="fw-700">Top productos</div></div>
         <div id="ranking-productos"></div>
       </div>
+      <div class="card">
+        <div class="card-header"><div class="fw-700">Cierres de caja</div></div>
+        <div id="res-caja-resumen"></div>
+      </div>
     </div>
 
     <!-- CAJA -->
@@ -881,6 +885,10 @@
       <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>− Egresos efectivo</span><span id="cierre-egresos-efectivo">$0</span></div>
       <div class="divider"></div>
       <div style="display:flex;justify-content:space-between;font-weight:800;"><span>Efectivo esperado</span><span id="cierre-esperado">$0</span></div>
+      <div class="divider"></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>🏦 Vendido transferencia</span><span id="cierre-transferencia">$0</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>💙 Vendido MercadoPago</span><span id="cierre-mercadopago">$0</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;"><span>💳 Vendido otro</span><span id="cierre-otro">$0</span></div>
     </div>
     <div class="form-group">
       <label>Efectivo contado (real, contado a mano)</label>
@@ -892,6 +900,16 @@
     </div>
     <button class="btn btn-primary btn-full mt-8" onclick="confirmarCierreTurno()">Confirmar cierre ✓</button>
     <button class="btn btn-ghost btn-full mt-8" onclick="closeModal('overlay-cerrar-turno')">Cancelar</button>
+  </div>
+</div>
+
+<!-- TURNO DETALLE -->
+<div class="overlay" id="overlay-turno-detalle">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">📋 Detalle del turno</div>
+    <div id="turno-detalle-content"></div>
+    <button class="btn btn-ghost btn-full mt-12" onclick="closeOverlay('overlay-turno-detalle')">Cerrar</button>
   </div>
 </div>
 
@@ -2067,6 +2085,29 @@ function renderResumen() {
         <div style="font-weight:700;font-size:14px;margin-left:8px;">${formatMoney(p.total)}</div>
       </div>`).join('');
   });
+
+  // Cierres de caja del período
+  const turnosPeriodo = STATE.turnos.filter(t => t.fecha_cierre && new Date(t.fecha_cierre) >= desde);
+  const cajaEl = document.getElementById('res-caja-resumen');
+  if (!turnosPeriodo.length) {
+    cajaEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Sin turnos cerrados en este período</div>';
+  } else {
+    const diferenciaAcumulada = turnosPeriodo.reduce((s, t) => s + (+t.diferencia || 0), 0);
+    cajaEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);">
+        <span style="font-size:13px;font-weight:600;">Diferencia acumulada del período</span>
+        <span style="font-weight:800;font-size:16px;color:${diferenciaAcumulada === 0 ? 'var(--success)' : 'var(--danger)'};">${diferenciaAcumulada >= 0 ? '+' : ''}${formatMoney(diferenciaAcumulada)}</span>
+      </div>` +
+      turnosPeriodo.map(t => `
+        <div class="list-item" onclick='abrirTurnoDetalle(${JSON.stringify(t.id)})' style="cursor:pointer;">
+          <div class="list-avatar">${+t.diferencia === 0 ? '✅' : '⚠️'}</div>
+          <div class="list-info">
+            <div class="list-title">${new Date(t.fecha_apertura).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</div>
+            <div class="list-sub">${+t.diferencia === 0 ? 'Sin diferencias' : (+t.diferencia > 0 ? 'Sobrante de caja' : 'Faltante de caja')}</div>
+          </div>
+          <div class="list-right"><div class="list-amount" style="color:${+t.diferencia === 0 ? 'var(--success)' : 'var(--danger)'};">${+t.diferencia >= 0 ? '+' : ''}${formatMoney(t.diferencia)}</div></div>
+        </div>`).join('');
+  }
 }
 
 async function loadTopProductos(ventas) {
@@ -2406,17 +2447,47 @@ function renderCaja() {
     hist.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">Todavía no hay turnos cerrados</div>';
   } else {
     hist.innerHTML = STATE.turnos.map(t => `
-      <div class="list-item">
+      <div class="list-item" onclick='abrirTurnoDetalle(${JSON.stringify(t.id)})' style="cursor:pointer;">
         <div class="list-avatar">${+t.diferencia === 0 ? '✅' : '⚠️'}</div>
         <div class="list-info">
           <div class="list-title">${new Date(t.fecha_apertura).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</div>
-          <div class="list-sub">${new Date(t.fecha_apertura).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} - ${t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+          <div class="list-sub">${+t.diferencia === 0 ? 'Sin diferencias' : (+t.diferencia > 0 ? 'Sobrante de caja' : 'Faltante de caja')} · ${new Date(t.fecha_apertura).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} a ${t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
         </div>
         <div class="list-right">
           <div class="list-amount" style="color:${+t.diferencia === 0 ? 'var(--success)' : 'var(--danger)'};">${+t.diferencia >= 0 ? '+' : ''}${formatMoney(t.diferencia)}</div>
         </div>
       </div>`).join('');
   }
+}
+
+function abrirTurnoDetalle(turnoId) {
+  const t = STATE.turnos.find(x => x.id === turnoId);
+  if (!t) return;
+  const totalVendido = (+t.total_efectivo || 0) + (+t.total_transferencia || 0) + (+t.total_mercadopago || 0) + (+t.total_otro || 0);
+  document.getElementById('turno-detalle-content').innerHTML = `
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+      ${new Date(t.fecha_apertura).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })} ·
+      ${new Date(t.fecha_apertura).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} a
+      ${t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '-'}
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">💵 Efectivo</div><div class="stat-value">${formatMoney(t.total_efectivo)}</div></div>
+      <div class="stat-card"><div class="stat-label">🏦 Transferencia</div><div class="stat-value">${formatMoney(t.total_transferencia)}</div></div>
+      <div class="stat-card"><div class="stat-label">💙 MercadoPago</div><div class="stat-value">${formatMoney(t.total_mercadopago)}</div></div>
+      <div class="stat-card"><div class="stat-label">💳 Otro</div><div class="stat-value">${formatMoney(t.total_otro)}</div></div>
+    </div>
+    <div class="card" style="background:var(--cream);box-shadow:none;">
+      <div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px;"><span>Total vendido</span><span>${formatMoney(totalVendido)}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;"><span>Egresos del turno</span><span>-${formatMoney(t.total_egresos)}</span></div>
+    </div>
+    <div class="card" style="background:var(--cream);box-shadow:none;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Monto inicial</span><span>${formatMoney(t.monto_inicial)}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Efectivo esperado</span><span>${formatMoney(t.efectivo_esperado)}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Efectivo contado</span><span>${formatMoney(t.efectivo_contado)}</span></div>
+      <div class="divider"></div>
+      <div style="display:flex;justify-content:space-between;font-weight:800;color:${+t.diferencia === 0 ? 'var(--success)' : 'var(--danger)'};"><span>Diferencia</span><span>${+t.diferencia >= 0 ? '+' : ''}${formatMoney(t.diferencia)}</span></div>
+    </div>`;
+  openOverlay('overlay-turno-detalle');
 }
 
 function abrirTurno() {
@@ -2480,9 +2551,13 @@ function abrirCierreTurno() {
   document.getElementById('cierre-ventas-efectivo').textContent = formatMoney(totales.efectivo);
   document.getElementById('cierre-egresos-efectivo').textContent = formatMoney(egresosEfectivo);
   document.getElementById('cierre-esperado').textContent = formatMoney(esperado);
+  document.getElementById('cierre-transferencia').textContent = formatMoney(totales.transferencia);
+  document.getElementById('cierre-mercadopago').textContent = formatMoney(totales.mercadopago);
+  document.getElementById('cierre-otro').textContent = formatMoney(totales.otro);
   document.getElementById('cierre-contado').value = '';
   document.getElementById('cierre-diferencia').textContent = formatMoney(0);
   STATE._cierreEsperado = esperado;
+  STATE._cierreTotales = totales;
 
   openModal('overlay-cerrar-turno');
 }
@@ -2500,6 +2575,8 @@ async function confirmarCierreTurno() {
   const contado = +document.getElementById('cierre-contado').value || 0;
   const esperado = STATE._cierreEsperado || 0;
   const diferencia = contado - esperado;
+  const totales = STATE._cierreTotales || { efectivo: 0, transferencia: 0, mercadopago: 0, otro: 0 };
+  const totalEgresos = STATE.movimientosCaja.reduce((s, m) => s + +m.monto, 0);
 
   showLoading(true);
   const q = await (await sb.from('turnos_caja')).update({
@@ -2508,6 +2585,11 @@ async function confirmarCierreTurno() {
     efectivo_esperado: esperado,
     efectivo_contado: contado,
     diferencia,
+    total_efectivo: totales.efectivo,
+    total_transferencia: totales.transferencia,
+    total_mercadopago: totales.mercadopago,
+    total_otro: totales.otro,
+    total_egresos: totalEgresos,
     estado: 'cerrado'
   }, t.id);
   if (q.error) { showLoading(false); showToast('Error al cerrar turno: ' + q.error.message, 'error'); return; }

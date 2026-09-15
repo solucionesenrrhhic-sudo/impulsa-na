@@ -459,10 +459,14 @@
     <!-- CLIENTES -->
     <div class="page" id="page-clientes">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div class="section-title" style="margin:0">Clientes</div>
+        <div class="section-title" style="margin:0" id="clientes-titulo">Clientes</div>
         <button class="btn btn-primary btn-sm" onclick="openClienteForm()">+ Agregar</button>
       </div>
-      <input class="search-bar" placeholder="🔍  Buscar cliente..." oninput="filtrarClientes(this.value)" />
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <div class="chip active" id="chip-tipo-cliente" onclick="setTabClientes('cliente', this)">👥 Clientes</div>
+        <div class="chip" id="chip-tipo-proveedor" onclick="setTabClientes('proveedor', this)">🚚 Proveedores</div>
+      </div>
+      <input class="search-bar" id="clientes-search" placeholder="🔍  Buscar cliente..." oninput="filtrarClientes(this.value)" />
       <div id="clientes-list"></div>
     </div>
 
@@ -768,6 +772,7 @@
       <textarea id="cli-notas" rows="2" placeholder="Preferencias, dirección..." style="width:100%;padding:12px;border:2px solid var(--border);border-radius:8px;font-size:14px;resize:none;"></textarea>
     </div>
     <input type="hidden" id="cli-edit-id" />
+    <input type="hidden" id="cli-tipo" />
     <button class="btn btn-primary btn-full mt-8" onclick="guardarCliente()">Guardar cliente</button>
     <button class="btn btn-ghost btn-full mt-8" onclick="closeOverlay('overlay-cliente')">Cancelar</button>
   </div>
@@ -853,6 +858,12 @@
 <div class="modal-overlay" id="overlay-egreso">
   <div class="modal">
     <div class="modal-title">📤 Registrar egreso</div>
+    <div class="form-group">
+      <label>Proveedor (opcional)</label>
+      <select id="egreso-proveedor" style="width:100%;padding:12px;border:2px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);" onchange="onSeleccionarProveedorEgreso()">
+        <option value="">Sin proveedor / otro motivo</option>
+      </select>
+    </div>
     <div class="form-group">
       <label>Motivo</label>
       <input type="text" id="egreso-motivo" placeholder="Ej: Pago proveedor, compra insumos..." />
@@ -1094,7 +1105,8 @@ let STATE = {
   charts: {},
   turnoActual: null,
   turnos: [],
-  movimientosCaja: []
+  movimientosCaja: [],
+  clientesTab: 'cliente'
 };
 
 // ============================
@@ -1847,15 +1859,36 @@ async function importarExcel(file) {
 // ============================
 // CLIENTES
 // ============================
+function setTabClientes(tipo, el) {
+  STATE.clientesTab = tipo;
+  document.querySelectorAll('#page-clientes .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('clientes-titulo').textContent = tipo === 'proveedor' ? 'Proveedores' : 'Clientes';
+  document.getElementById('clientes-search').placeholder = tipo === 'proveedor' ? '🔍  Buscar proveedor...' : '🔍  Buscar cliente...';
+  document.getElementById('clientes-search').value = '';
+  renderClientes();
+}
+
 function renderClientes(busqueda = '') {
-  let clientes = STATE.clientes;
+  let clientes = STATE.clientes.filter(c => (c.tipo || 'cliente') === STATE.clientesTab);
   if (busqueda) clientes = clientes.filter(c => c.nombre.toLowerCase().includes(busqueda.toLowerCase()));
   const list = document.getElementById('clientes-list');
   if (!clientes.length) {
-    list.innerHTML = `<div class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">Sin clientes</div><div class="empty-desc">Agregá tu primer cliente</div></div>`;
+    const esProv = STATE.clientesTab === 'proveedor';
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">${esProv ? '🚚' : '👥'}</div><div class="empty-title">Sin ${esProv ? 'proveedores' : 'clientes'}</div><div class="empty-desc">Agregá tu primer ${esProv ? 'proveedor' : 'cliente'}</div></div>`;
     return;
   }
   list.innerHTML = clientes.map(c => {
+    if (c.tipo === 'proveedor') {
+      return `
+      <div class="cliente-card" onclick="verCliente('${c.id}')">
+        <div class="cliente-avatar">${c.nombre[0].toUpperCase()}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:15px;">${c.nombre}</div>
+          <div style="font-size:12px;color:var(--text-muted);">${c.whatsapp || c.email || 'Sin contacto'}</div>
+        </div>
+      </div>`;
+    }
     const ventasCli = STATE.ventas.filter(v => v.cliente_id === c.id && v.estado === 'confirmada');
     const totalCli = ventasCli.reduce((s, v) => s + +v.total, 0);
     return `
@@ -1877,12 +1910,14 @@ function filtrarClientes(q) { renderClientes(q); }
 
 function openClienteForm(id) {
   const c = id ? STATE.clientes.find(x => x.id === id) : null;
-  document.getElementById('cli-form-title').textContent = c ? '✏️ Editar Cliente' : '👤 Nuevo Cliente';
+  const esProv = c ? c.tipo === 'proveedor' : STATE.clientesTab === 'proveedor';
+  document.getElementById('cli-form-title').textContent = c ? `✏️ Editar ${esProv ? 'Proveedor' : 'Cliente'}` : `${esProv ? '🚚 Nuevo Proveedor' : '👤 Nuevo Cliente'}`;
   document.getElementById('cli-nombre').value = c?.nombre || '';
   document.getElementById('cli-wa').value = c?.whatsapp || '';
   document.getElementById('cli-email').value = c?.email || '';
   document.getElementById('cli-notas').value = c?.notas || '';
   document.getElementById('cli-edit-id').value = c?.id || '';
+  document.getElementById('cli-tipo').value = c?.tipo || STATE.clientesTab;
   openOverlay('overlay-cliente');
 }
 
@@ -1892,14 +1927,15 @@ async function guardarCliente() {
   const body = {
     tenant_id: STATE.tenant.id,
     nombre,
+    tipo: document.getElementById('cli-tipo').value || 'cliente',
     whatsapp: document.getElementById('cli-wa').value.trim(),
     email: document.getElementById('cli-email').value.trim(),
     notas: document.getElementById('cli-notas').value.trim()
   };
   const editId = document.getElementById('cli-edit-id').value;
   showLoading(true);
-  if (editId) { await (await sb.from('clientes')).update(body, editId); showToast('Cliente actualizado'); }
-  else { await (await sb.from('clientes')).insert(body); showToast('Cliente agregado', 'success'); }
+  if (editId) { await (await sb.from('clientes')).update(body, editId); showToast(body.tipo === 'proveedor' ? 'Proveedor actualizado' : 'Cliente actualizado'); }
+  else { await (await sb.from('clientes')).insert(body); showToast(body.tipo === 'proveedor' ? 'Proveedor agregado' : 'Cliente agregado', 'success'); }
   await loadClientes();
   closeOverlay('overlay-cliente');
   renderClientes();
@@ -1908,6 +1944,7 @@ async function guardarCliente() {
 
 async function verCliente(id) {
   const c = STATE.clientes.find(x => x.id === id);
+  const esProv = c.tipo === 'proveedor';
   const ventasCli = STATE.ventas.filter(v => v.cliente_id === id && v.estado === 'confirmada');
   const total = ventasCli.reduce((s, v) => s + +v.total, 0);
 
@@ -1916,11 +1953,13 @@ async function verCliente(id) {
       <div style="width:64px;height:64px;border-radius:50%;background:var(--wine);color:white;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;margin:0 auto 10px;">${c.nombre[0].toUpperCase()}</div>
       <div style="font-size:20px;font-weight:800;">${c.nombre}</div>
       ${c.whatsapp ? `<div style="font-size:13px;color:var(--text-muted);">${c.whatsapp}</div>` : ''}
+      ${c.email ? `<div style="font-size:13px;color:var(--text-muted);">${c.email}</div>` : ''}
     </div>
+    ${esProv ? '' : `
     <div class="stat-grid">
       <div class="stat-card"><div class="stat-label">Total gastado</div><div class="stat-value gold">${formatMoney(total)}</div></div>
       <div class="stat-card"><div class="stat-label">Compras</div><div class="stat-value">${ventasCli.length}</div></div>
-    </div>
+    </div>`}
     ${c.notas ? `<div class="card"><div style="font-size:13px;">📝 ${c.notas}</div></div>` : ''}
     <div style="display:flex;gap:8px;margin-top:12px;">
       <button class="btn btn-outline btn-full" onclick="openClienteForm('${c.id}');closeOverlay('overlay-cliente-detalle')">✏️ Editar</button>
@@ -2517,13 +2556,25 @@ async function confirmarAbrirTurno() {
 function abrirEgreso() {
   document.getElementById('egreso-motivo').value = '';
   document.getElementById('egreso-monto').value = '';
+  const sel = document.getElementById('egreso-proveedor');
+  const proveedores = STATE.clientes.filter(c => c.tipo === 'proveedor');
+  sel.innerHTML = '<option value="">Sin proveedor / otro motivo</option>' +
+    proveedores.map(p => `<option value="${p.id}">${p.nombre}</option>`).join('');
   openModal('overlay-egreso');
+}
+
+function onSeleccionarProveedorEgreso() {
+  const sel = document.getElementById('egreso-proveedor');
+  if (!sel.value) return;
+  const proveedor = STATE.clientes.find(c => c.id === sel.value);
+  if (proveedor) document.getElementById('egreso-motivo').value = `Pago a ${proveedor.nombre}`;
 }
 
 async function confirmarEgreso() {
   const motivo = document.getElementById('egreso-motivo').value.trim();
   const monto = +document.getElementById('egreso-monto').value || 0;
   const pago = document.getElementById('egreso-pago').value;
+  const proveedorId = document.getElementById('egreso-proveedor').value || null;
   if (!motivo || monto <= 0) { showToast('Completá motivo y monto', 'error'); return; }
 
   showLoading(true);
@@ -2531,6 +2582,7 @@ async function confirmarEgreso() {
     tenant_id: STATE.tenant.id,
     turno_id: STATE.turnoActual.id,
     usuario_id: STATE.usuario.id,
+    proveedor_id: proveedorId,
     tipo: 'egreso',
     motivo, monto, forma_pago: pago
   });

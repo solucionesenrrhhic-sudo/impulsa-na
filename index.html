@@ -187,7 +187,7 @@
        CATÁLOGO
     ============================= */
     .producto-card { background: white; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 10px; }
-    .producto-img { width: 100%; height: 140px; object-fit: cover; background: var(--cream); display: flex; align-items: center; justify-content: center; font-size: 48px; }
+    .producto-img { width: 100%; height: 160px; object-fit: contain; background: var(--cream); display: flex; align-items: center; justify-content: center; font-size: 48px; }
     .producto-body { padding: 12px; }
     .producto-nombre { font-weight: 700; font-size: 15px; }
     .producto-precio { font-size: 18px; font-weight: 800; color: var(--wine-dark); margin: 4px 0; }
@@ -1637,7 +1637,7 @@ function renderCatalogo(filtroTipoVal = 'todos', busqueda = '') {
   }
   list.innerHTML = prods.map(p => `
     <div class="producto-card">
-      <div class="producto-img" style="font-size:52px;display:flex;align-items:center;justify-content:center;overflow:hidden;">${p.imagen_url ? `<img src="${p.imagen_url}" style="width:100%;height:100%;object-fit:cover;" />` : (p.emoji || (p.tipo === 'servicio' ? '⚙️' : '📦'))}</div>
+      <div class="producto-img" style="font-size:52px;display:flex;align-items:center;justify-content:center;overflow:hidden;">${p.imagen_url ? `<img src="${p.imagen_url}" style="width:100%;height:100%;object-fit:contain;" />` : (p.emoji || (p.tipo === 'servicio' ? '⚙️' : '📦'))}</div>
       <div class="producto-body">
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <div class="producto-nombre">${p.nombre}</div>
@@ -1696,7 +1696,7 @@ async function onProdFotoChange(file) {
     const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/productos/${path}`;
     document.getElementById('prod-foto-url').value = publicUrl;
     document.getElementById('prod-emoji').value = '';
-    document.getElementById('prod-foto-preview').innerHTML = `<img src="${publicUrl}" style="width:100%;height:100%;object-fit:cover;" />`;
+    document.getElementById('prod-foto-preview').innerHTML = `<img src="${publicUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
     renderEmojiPicker('');
     showLoading(false);
   } catch (e) {
@@ -1726,7 +1726,7 @@ function openProductoForm(id) {
 
   const preview = document.getElementById('prod-foto-preview');
   if (prod?.imagen_url) {
-    preview.innerHTML = `<img src="${prod.imagen_url}" style="width:100%;height:100%;object-fit:cover;" />`;
+    preview.innerHTML = `<img src="${prod.imagen_url}" style="width:100%;height:100%;object-fit:contain;" />`;
   } else {
     preview.innerHTML = prod?.emoji || '📦';
   }
@@ -2246,7 +2246,7 @@ async function initCatalogoPublico(token) {
           const inCart = carrito[p.id];
           return `
             <div class="cat-pub-card">
-              <div class="cat-pub-img" style="overflow:hidden;">${p.imagen_url ? `<img src="${p.imagen_url}" style="width:100%;height:100%;object-fit:cover;" />` : (p.emoji || (p.tipo === 'servicio' ? '⚙️' : '📦'))}</div>
+              <div class="cat-pub-img" style="overflow:hidden;">${p.imagen_url ? `<img src="${p.imagen_url}" style="width:100%;height:100%;object-fit:contain;" />` : (p.emoji || (p.tipo === 'servicio' ? '⚙️' : '📦'))}</div>
               <div class="cat-pub-body">
                 <div class="cat-pub-nombre">${p.nombre}</div>
                 ${p.descripcion ? `<div style="font-size:11px;color:var(--text-muted);margin:3px 0;">${p.descripcion}</div>` : ''}
